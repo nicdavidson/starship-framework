@@ -1,0 +1,31 @@
+# Systemd service template for a Starship crew member bot
+# Copy this file and replace {{variables}} with actual values.
+#
+# Install:
+#   sudo cp starship-{{CREW_NAME}}.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now starship-{{CREW_NAME}}
+
+[Unit]
+Description=Starship {{CREW_NAME}} ({{ROLE}})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{UNIX_USER}}
+WorkingDirectory={{BOT_DIRECTORY}}
+
+Environment=CREW_NAME={{CREW_NAME}}
+Environment=STARSHIP_HOME={{STARSHIP_HOME}}
+Environment=SMEM_URL=http://localhost:8765
+Environment=MATRIX_HOMESERVER={{MATRIX_HOMESERVER}}
+Environment=MATRIX_PASSWORD={{MATRIX_PASSWORD}}
+
+ExecStart={{BOT_START_COMMAND}}
+
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

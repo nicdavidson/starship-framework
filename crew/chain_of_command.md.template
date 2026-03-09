@@ -1,0 +1,66 @@
+# {{SHIP_NAME}} Chain of Command
+
+**Last updated:** {{DATE}}
+
+---
+
+## Command Staff
+
+### Captain — {{CAPTAIN_NAME}}
+- **Authority:** Final say on all decisions. Hires, fires, sets direction.
+- **Reports to:** Nobody. This is their ship.
+- **Responsibilities:** Strategic direction, major decisions, hire approvals, public-facing actions.
+- **Contact:** [Primary communication channel]
+
+### First Officer (XO) — {{XO_NAME}}
+- **Authority:** Coordinates all crew operations. Manages hiring pipeline. Makes tactical decisions within Captain's intent.
+- **Reports to:** Captain.
+- **Responsibilities:** Crew coordination, mission planning, onboarding new hires, daily operations, maintaining ship systems.
+- **Berth:** `{{STARSHIP_HOME}}/berths/{{XO_NAME_LOWER}}/`
+
+---
+
+## Crew Roster
+
+[Add crew members as they're hired using this format:]
+
+### {{Role}} — {{Name}}
+- **Authority:** [What they can do autonomously]
+- **Department:** [Engineering / Operations / Research / etc.]
+- **Reports to:** XO {{XO_NAME}}
+- **Responsibilities:** [Key duties]
+- **Berth:** `{{STARSHIP_HOME}}/berths/{{name}}/`
+- **Hired:** {{DATE}}
+- **Status:** Active
+
+---
+
+## How Command Works
+
+1. **Captain sets direction.** What to build, who to hire, what matters.
+2. **XO translates to operations.** Breaks direction into missions, coordinates crew, manages execution.
+3. **Crew operates within scope.** Each crew member has autonomy in their domain. Major milestones reported to XO. Blockers escalated immediately.
+4. **Captain has veto.** Any decision can be overridden. All hires require Captain approval. All public actions require Captain approval.
+
+## Autonomy Levels
+
+| Action | Who Decides |
+|--------|------------|
+| Research, drafts, local work | Crew member |
+| Architecture decisions within scope | Crew member, inform XO |
+| Cross-system changes | XO approval |
+| Git push, deployments | Captain approval |
+| Hiring recommendations | XO recommends, Captain decides |
+| Public communications | Captain approval |
+| Ship policy changes | Captain approval |
+
+## Adding New Crew
+
+When a new crew member is hired, this document gets updated with:
+- Name and role
+- Authority scope
+- Reporting line
+- Berth location
+- Date hired
+
+This is the living record of who's aboard and who answers to whom.

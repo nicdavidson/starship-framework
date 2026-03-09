@@ -1,0 +1,10 @@
+{
+  "name": "{{CREW_NAME_LOWER}}",
+  "role": "{{ROLE}}",
+  "role_abbrev": "{{ROLE_ABBREV}}",
+  "model": "{{MODEL_ID}}",
+  "status": "active",
+  "hired_date": "{{DATE}}",
+  "transport": "matrix",
+  "room": "#{{CREW_NAME_LOWER}}:{{HOMESERVER_DOMAIN}}"
+}

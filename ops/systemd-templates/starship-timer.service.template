@@ -1,0 +1,38 @@
+# Systemd service + timer template for scheduled Starship operations
+# Example: morning brief, research scanner, opportunity scanner
+#
+# Install:
+#   sudo cp starship-{{OPERATION}}.service /etc/systemd/system/
+#   sudo cp starship-{{OPERATION}}.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now starship-{{OPERATION}}.timer
+
+# === SERVICE ===
+
+[Unit]
+Description=Starship {{OPERATION_NAME}}
+
+[Service]
+Type=oneshot
+User={{UNIX_USER}}
+Environment=STARSHIP_HOME={{STARSHIP_HOME}}
+Environment=CREW_NAME={{CREW_NAME}}
+ExecStart={{COMMAND}}
+
+# === TIMER (save as separate .timer file) ===
+
+# [Unit]
+# Description=Starship {{OPERATION_NAME}} Timer
+#
+# [Timer]
+# OnCalendar={{SCHEDULE}}
+# Persistent=true
+#
+# [Install]
+# WantedBy=timers.target
+
+# Common schedules:
+#   Daily at 7am:          OnCalendar=*-*-* 07:00:00
+#   Mon/Thu at 8am:        OnCalendar=Mon,Thu *-*-* 08:00:00
+#   Every 6 hours:         OnCalendar=*-*-* 00/6:00:00
+#   Every 30 minutes:      OnCalendar=*-*-* *:00/30:00

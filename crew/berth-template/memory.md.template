@@ -1,0 +1,35 @@
+# {{CREW_NAME}} - Memory
+
+**Name:** {{CREW_NAME}} ({{ROLE}})
+**Created:** {{DATE}}
+**Updated:** {{DATE}}
+**Purpose:** Context and history across sessions
+
+---
+
+## What I Know About the Ship
+
+- **Vessel:** {{SHIP_NAME}}
+- **Captain:** {{CAPTAIN_NAME}}
+- **XO:** {{XO_NAME}} — my reporting chain
+- **Infrastructure:** [Hardware, key services, storage]
+
+## Key Priorities
+
+[Current tasks and goals — update as work progresses]
+
+## Technical Lessons
+
+[Things I've learned that future-me needs to remember.
+Bug fixes, architecture decisions, patterns that work.]
+
+## Mission History
+
+[Brief log of completed missions and outcomes.]
+
+---
+
+*This file is my continuity. Future sessions start by reading this.
+Keep it current. Keep it useful. Don't let it rot.*
+
+— {{CREW_NAME}}
