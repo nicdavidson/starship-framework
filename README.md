@@ -79,35 +79,26 @@ The setup script will:
 
 ## The Hook System
 
-This is the core innovation. Four hooks that wire into Claude Code's lifecycle:
+This is the core innovation. Nine hooks that wire into Claude Code's lifecycle. See [docs/hooks.md](docs/hooks.md) for full documentation.
 
-### 1. SessionStart — Context Priming
-When you open Claude Code, this hook:
-- Reads your last session brief ("what was I doing?")
-- Queries semantic memory for project-relevant context
-- Shows recent ship's log entries
-- **Result:** Claude starts every session warm with prior knowledge
+### Core Hooks (Memory & Continuity)
 
-### 2. UserPromptSubmit — Per-Prompt Memory
-Before Claude processes each prompt, this hook:
-- Queries semantic memory with your prompt text
-- Injects relevant prior context as additionalContext
-- Skips trivial prompts (continuations, yes/no)
-- **Result:** Every question gets automatic recall of related decisions, lessons, and history
+| Hook | Event | Purpose |
+|------|-------|---------|
+| **session-start.py** | SessionStart | Context priming — loads brief, queries memory, shows ship's log |
+| **session-end.py** | Stop | Structured persistence — extracts topics, files, decisions from transcript |
+| **pre-compact.py** | PreCompact | Save game — captures working state + flushes decisions before compression |
+| **compact-reinject.py** | SessionStart | Identity lock — re-injects personality after context compaction |
+| **user-prompt-memory.py** | UserPromptSubmit | Per-prompt recall — queries semantic memory for every substantive prompt |
+| **memory-nudge.py** | UserPromptSubmit | Periodic reminder to save learnings after N turns without a write |
 
-### 3. PreCompact — Save Game
-Before Claude compresses context (long sessions), this hook:
-- Captures current goal and files in flight
-- Writes a "save game" snapshot to memory
-- **Result:** Post-compaction, Claude can pick up without losing the thread
+### Safety & Observability Hooks
 
-### 4. SessionEnd — Structured Persistence
-When a session ends, this hook:
-- Parses the full transcript
-- Extracts topics, files modified, decisions made, lessons learned
-- Writes structured summaries to semantic memory
-- Updates the brief for next session
-- **Result:** Nothing is lost between sessions
+| Hook | Event | Purpose |
+|------|-------|---------|
+| **bash-guard.sh** | PreToolUse (Bash) | Blocks destructive commands (rm -rf /, force push to main, DROP TABLE) |
+| **log-file-changes.sh** | PostToolUse (Edit\|Write) | JSONL audit trail of every file modification |
+| **notify-waiting.sh** | Notification | Desktop alert when Claude Code needs human input |
 
 ### Installing Hooks
 
@@ -116,21 +107,47 @@ Add to `~/.claude/settings.json`:
 ```json
 {
   "hooks": {
-    "SessionStart": [{
-      "type": "command",
-      "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/starship-framework/hooks/session-start.py"
-    }],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/hooks/session-start.py"
+      },
+      {
+        "type": "command",
+        "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/hooks/compact-reinject.py"
+      }
+    ],
     "Stop": [{
       "type": "command",
-      "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/starship-framework/hooks/session-end.py"
+      "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/hooks/session-end.py"
     }],
     "PreCompact": [{
       "type": "command",
-      "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/starship-framework/hooks/pre-compact.py"
+      "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/hooks/pre-compact.py"
     }],
-    "UserPromptSubmit": [{
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/hooks/user-prompt-memory.py"
+      },
+      {
+        "type": "command",
+        "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/hooks/memory-nudge.py"
+      }
+    ],
+    "PreToolUse": [{
       "type": "command",
-      "command": "STARSHIP_HOME=~/.starship CREW_NAME=xo python3 /path/to/starship-framework/hooks/user-prompt-memory.py"
+      "command": "bash /path/to/hooks/bash-guard.sh",
+      "matcher": "Bash"
+    }],
+    "PostToolUse": [{
+      "type": "command",
+      "command": "bash /path/to/hooks/log-file-changes.sh",
+      "matcher": "Edit|Write"
+    }],
+    "Notification": [{
+      "type": "command",
+      "command": "bash /path/to/hooks/notify-waiting.sh"
     }]
   }
 }

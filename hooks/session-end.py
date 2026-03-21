@@ -11,6 +11,12 @@ What we capture:
 - Problems solved (patterns: "fixed", "resolved", "the issue was")
 - Brief update for next session continuity
 
+v2 improvements:
+- Fingerprint-based near-duplicate detection (not just hash)
+- Long sessions that get paused/resumed generate multiple Stop events;
+  fingerprinting catches those near-duplicates and keeps only the most
+  complete version (highest turn count)
+
 Setup:
     Add to ~/.claude/settings.json under hooks.Stop:
     {
@@ -33,7 +39,7 @@ from pathlib import Path
 import urllib.request
 import urllib.error
 
-# ── Configuration ────────────────────────────────────────────────────────────
+# -- Configuration ------------------------------------------------------------
 
 SMEM_URL = os.environ.get("SMEM_URL", "http://localhost:8765")
 STARSHIP_HOME = Path(os.environ.get("STARSHIP_HOME", str(Path.home() / ".starship")))
@@ -54,29 +60,58 @@ def content_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-def already_written(summary_hash: str) -> bool:
+def session_fingerprint(data: dict) -> str:
+    """Create a fingerprint for a session based on its first topic.
+
+    Long sessions that get paused/resumed generate multiple Stop events.
+    Each fires session-end with slightly different turn counts but same topics.
+    This fingerprint catches those near-duplicates so we only keep the most
+    complete version (highest turn count).
+    """
+    topics = data.get("user_topics", [])
+    first_topic = topics[0][:60] if topics else ""
+    date = datetime.now().strftime("%Y-%m-%d")
+    return f"{date}|{first_topic}"
+
+
+def already_written(summary_hash: str, fingerprint: str = "", turn_count: int = 0) -> bool:
     if not DEDUP_FILE.exists():
         return False
     try:
         state = json.loads(DEDUP_FILE.read_text())
         if state.get("date") != datetime.now().strftime("%Y-%m-%d"):
             return False
-        return summary_hash in state.get("hashes", [])
+        # Exact hash match -- skip
+        if summary_hash in state.get("hashes", []):
+            return True
+        # Near-duplicate: same session fingerprint with fewer/equal turns -- skip
+        if fingerprint:
+            prev = state.get("fingerprints", {}).get(fingerprint, 0)
+            if prev >= turn_count:
+                return True
+        return False
     except Exception:
         return False
 
 
-def mark_written(summary_hash: str):
-    state = {"date": datetime.now().strftime("%Y-%m-%d"), "hashes": []}
+def mark_written(summary_hash: str, fingerprint: str = "", turn_count: int = 0):
+    state = {"date": datetime.now().strftime("%Y-%m-%d"), "hashes": [], "fingerprints": {}}
     if DEDUP_FILE.exists():
         try:
             state = json.loads(DEDUP_FILE.read_text())
             if state.get("date") != datetime.now().strftime("%Y-%m-%d"):
-                state = {"date": datetime.now().strftime("%Y-%m-%d"), "hashes": []}
+                state = {"date": datetime.now().strftime("%Y-%m-%d"), "hashes": [], "fingerprints": {}}
+            if "fingerprints" not in state:
+                state["fingerprints"] = {}
         except Exception:
             pass
     state["hashes"].append(summary_hash)
     state["hashes"] = state["hashes"][-20:]
+    # Track highest turn count per session fingerprint
+    if fingerprint:
+        prev = state["fingerprints"].get(fingerprint, 0)
+        if turn_count > prev:
+            state["fingerprints"][fingerprint] = turn_count
     DEDUP_FILE.write_text(json.dumps(state))
 
 
@@ -155,7 +190,7 @@ def parse_transcript(transcript_path: str) -> dict:
                             if not first_line.startswith(("<", "[", "{")):
                                 user_topics.append(first_line)
 
-        # Assistant text — capture for decision/lesson extraction
+        # Assistant text -- capture for decision/lesson extraction
         if role == "assistant" or msg.get("role") == "assistant":
             content = msg.get("content") or entry.get("content", "")
             if isinstance(content, list):
@@ -206,7 +241,7 @@ def extract_decisions_and_lessons(assistant_blocks: list[str]) -> list[str]:
 def build_summary(data: dict, session_id: str) -> str:
     """Build a structured, useful session summary."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    lines = [f"# Session Summary — {now} ({session_id[:8]})"]
+    lines = [f"# Session Summary -- {now} ({session_id[:8]})"]
     lines.append(f"Turns: {data['user_message_count']}")
 
     if data.get("user_topics"):
@@ -265,19 +300,22 @@ def main():
         pass
 
     if not transcript_path:
-        print("[SessionEnd] No transcript path — skipping", file=sys.stderr)
+        print("[SessionEnd] No transcript path -- skipping", file=sys.stderr)
         sys.exit(0)
 
     data = parse_transcript(transcript_path)
     if data["user_message_count"] < 2:
-        print("[SessionEnd] Trivial session (<2 messages) — skipping", file=sys.stderr)
+        print("[SessionEnd] Trivial session (<2 messages) -- skipping", file=sys.stderr)
         sys.exit(0)
 
     summary = build_summary(data, session_id)
     summary_hash = content_hash(summary)
+    fingerprint = session_fingerprint(data)
+    turn_count = data.get("user_message_count", 0)
 
-    if already_written(summary_hash):
-        print("[SessionEnd] duplicate — skipping", file=sys.stderr)
+    if already_written(summary_hash, fingerprint, turn_count):
+        print("[SessionEnd] duplicate or near-duplicate -- skipping", file=sys.stderr)
+        # Still update brief
         BRIEF_FILE.parent.mkdir(parents=True, exist_ok=True)
         BRIEF_FILE.write_text(build_brief(data))
         sys.exit(0)
@@ -335,8 +373,8 @@ def main():
     BRIEF_FILE.write_text(build_brief(data))
     print("[SessionEnd] brief.md updated", file=sys.stderr)
 
-    # 5. Mark as written
-    mark_written(summary_hash)
+    # 5. Mark as written (with fingerprint for near-dupe detection)
+    mark_written(summary_hash, fingerprint, turn_count)
 
     print("[SessionEnd] done", file=sys.stderr)
     sys.exit(0)
